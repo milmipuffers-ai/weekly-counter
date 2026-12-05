@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Weekly Counter</title>
+  <meta name="description" content="Недельный счётчик">
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Counter">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- ===== Счётчик ===== -->
+    <section class="view active" id="view-counter" aria-label="Счётчик">
+      <div class="view-inner counter-layout">
+        <header class="hero">
+          <div class="hero-top">
+            <span class="eyebrow">Эта неделя</span>
+            <span class="range" id="c-range"></span>
+          </div>
+          <div class="hero-total-wrap">
+            <div class="hero-total" id="c-total">0</div>
+          </div>
+          <div class="hero-stats">
+            <div class="mini-stat">
+              <span class="mini-label">Сегодня</span>
+              <span class="mini-value" id="c-today">0</span>
+              <span class="mini-sub" id="c-today-taps"></span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">За неделю</span>
+              <span class="mini-value" id="c-week-taps">0</span>
+              <span class="mini-sub" id="c-week-taps-label">нажатий</span>
+            </div>
+          </div>
+        </header>
+
+        <button class="card chart-card compact" id="c-chart-card" aria-label="Открыть статистику">
+          <div class="chart" id="c-chart"></div>
+        </button>
+
+        <div class="pad" id="c-pad">
+          <button class="add-btn" data-v="25">+25</button>
+          <button class="add-btn" data-v="30">+30</button>
+          <button class="add-btn" data-v="35">+35</button>
+          <button class="add-btn" data-v="40">+40</button>
+          <button class="add-btn" data-v="45">+45</button>
+          <button class="add-btn" data-v="50">+50</button>
+        </div>
+
+        <button class="undo-btn" id="c-undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <span>Отменить последнее</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== Статистика ===== -->
+    <section class="view" id="view-stats" aria-label="Статистика">
+      <div class="view-inner">
+        <header class="large-header">
+          <h1>Статистика</h1>
+          <div class="week-switch">
+            <button class="icon-btn" id="s-prev" aria-label="Предыдущая неделя">
+              <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="week-switch-label">
+              <span id="s-range"></span>
+              <small id="s-range-sub"></small>
+            </div>
+            <button class="icon-btn" id="s-next" aria-label="Следующая неделя">
+              <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </header>
+        <div id="s-panel"></div>
+      </div>
+    </section>
+
+    <!-- ===== История ===== -->
+    <section class="view" id="view-history" aria-label="История">
+      <div class="pages">
+        <div class="page page-list" id="h-list-page">
+          <div class="view-inner">
+            <header class="large-header"><h1>История</h1></header>
+
+            <div class="section-title">Недели</div>
+            <div class="list-card" id="h-weeks"></div>
+
+            <div class="section-title">Резервная копия</div>
+            <div class="list-card">
+              <button class="row-btn" id="h-export">
+                <span class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span>
+                <span class="row-main">Экспортировать данные</span>
+              </button>
+              <label class="row-btn" for="h-import-file">
+                <span class="row-icon"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span>
+                <span class="row-main">Импортировать из файла</span>
+              </label>
+              <input type="file" id="h-import-file" accept=".json,application/json" hidden>
+            </div>
+            <p class="footnote" id="h-backup-note"></p>
+
+            <div class="section-title">Оформление</div>
+            <div class="list-card">
+              <div class="row-static">
+                <span class="row-main">Тема</span>
+                <div class="segmented" id="h-theme" role="radiogroup">
+                  <button data-theme="auto" role="radio">Авто</button>
+                  <button data-theme="light" role="radio">Светлая</button>
+                  <button data-theme="dark" role="radio">Тёмная</button>
+                </div>
+              </div>
+              <label class="row-static">
+                <span class="row-main">Вибрация при нажатии</span>
+                <input type="checkbox" class="ios-switch" id="h-haptics">
+              </label>
+            </div>
+
+            <div class="list-card danger-card">
+              <button class="row-btn danger" id="h-wipe">
+                <span class="row-main">Удалить все данные</span>
+              </button>
+            </div>
+            <p class="footnote" id="h-meta"></p>
+          </div>
+        </div>
+
+        <div class="page page-detail" id="h-detail-page" aria-hidden="true">
+          <div class="view-inner">
+            <div class="nav-bar">
+              <button class="back-btn" id="h-back">
+                <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+                <span>История</span>
+              </button>
+            </div>
+            <header class="large-header compact">
+              <h1 id="h-detail-title"></h1>
+              <p class="subtitle" id="h-detail-sub"></p>
+            </header>
+            <div id="h-panel"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Таб-бар ===== -->
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="counter">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>Счётчик</span>
+    </button>
+    <button class="tab" data-tab="stats">
+      <svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></svg>
+      <span>Статистика</span>
+    </button>
+    <button class="tab" data-tab="history">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>История</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span id="toast-text"></span>
+    <button id="toast-action" hidden>Отменить</button>
+  </div>
+
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <h2 id="sheet-title"></h2>
+      <p id="sheet-text"></p>
+      <input id="sheet-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" hidden>
+      <div class="sheet-actions">
+        <button class="sheet-btn" id="sheet-cancel">Отмена</button>
+        <button class="sheet-btn primary" id="sheet-ok">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="logic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
