@@ -166,6 +166,7 @@ $('dp').addEventListener('input',calc);$('tm').addEventListener('input',calc);ca
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $=id=>document.getElementById(id);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mobile=matchMedia('(max-width:600px)').matches;
@@ -176,9 +177,9 @@ const LL=[30.738322,46.376372];
 
 // ================= MAP =================
 let map=null,spin=false,ready=false;
-function spinLoop(){if(!spin||!map)return;map.rotateTo(map.getBearing()+8,{duration:2000,easing:t=>t});}
+function spinLoop(){}
 try{
-  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[30.74,46.44],zoom:11.3,pitch:0,bearing:0,maxPitch:80,antialias:true,attributionControl:{compact:true}});
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[30.74,46.44],zoom:11.3,pitch:0,bearing:0,maxPitch:75,pixelRatio:Math.min(devicePixelRatio,1.5),attributionControl:{compact:true}});
   map.on('error',e=>console.warn(e&&e.error));
   map.on('load',()=>{
     ready=true;$('mapmsg').remove();
@@ -211,8 +212,9 @@ const mapFly=o=>new Promise(r=>{if(!map||!ready){r();return}map.once('moveend',(
 
 // ================= 3D =================
 const host=$('scene');
-const R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,mobile?1.6:2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const SHADOW=!mobile;
+const R=new THREE.WebGLRenderer({antialias:!mobile,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.5));R.shadowMap.enabled=SHADOW;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.localClippingEnabled=true;
 host.appendChild(R.domElement);
 const S=new THREE.Scene();
@@ -227,7 +229,7 @@ const M=(c,r=.5,m=0,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,m
 const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),FY+1.25);
 const mWall=M(0xf4f5f6,.85,0,{clippingPlanes:[cut]});
 const mAccent=M(0x3b4046,.7,0,{clippingPlanes:[cut]});
-const mGlass=new THREE.MeshPhysicalMaterial({color:0xcfe6f5,roughness:.05,transmission:.9,transparent:true,opacity:.3,clippingPlanes:[cut]});
+const mGlass=new THREE.MeshStandardMaterial({color:0xcfe6f5,roughness:.05,metalness:.2,transparent:true,opacity:.25,depthWrite:false,clippingPlanes:[cut]});
 const mFrame=M(0x2b2f34,.35,.6,{clippingPlanes:[cut]});
 const mFloor=M(0xd9dcdf,.35,.05);
 const mGloss=M(0xfbfbfb,.12,0),mGrey=M(0x9aa0a6,.5,.1),mGraph=M(0x2a2e33,.35,.2),mChrome=M(0xe6e8ea,.08,1);
@@ -242,40 +244,59 @@ function sph(r,mat,x,y,z,p=APT,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.
 function grp(x,z,ry=0,p=APT){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;p.add(g);return g}
 function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
 
-// ---- surroundings: ground, courtyard trees, sea ----
-S.fog=new THREE.Fog(0xdfe7ee,60,260);
-const ground=new THREE.Mesh(new THREE.CircleGeometry(220,64),M(0xdfe3dc,1));ground.rotation.x=-Math.PI/2;ground.position.y=-.02;ground.receiveShadow=true;S.add(ground);
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,400),M(0x4f9fd6,.25,.1));sea.rotation.x=-Math.PI/2;sea.position.set(60,.0,270);S.add(sea);
-const beach=new THREE.Mesh(new THREE.PlaneGeometry(900,14),M(0xe9dcc0,1));beach.rotation.x=-Math.PI/2;beach.position.set(60,.01,65);S.add(beach);
-const trunk=M(0x6b5a48,.9);
-function tree(x,z,s=1){const g=grp(x,z,0,S);cyl(.15*s,.2*s,2.2*s,trunk,0,1.1*s,0,g,8);sph(1.5*s,Math.random()<.5?mLeaf:mLeaf2,0,3*s,0,g,1,.9,1)}
-for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=34+Math.random()*80,x=CX+8+Math.cos(a)*r,z=CZ+Math.sin(a)*r*.7;if(z>58)continue;tree(x,z,.8+Math.random()*.6)}
-for(let i=0;i<10;i++)tree(-8+Math.random()*30,18+Math.random()*10,.7);
-
-// ---- the building: 9 storeys, ribbon windows; our flat on the 3rd ----
-const mHW=M(0xf6f7f8,.8),mHG=M(0x24303b,.08,.5);
-const mUW=M(0xf6f7f8,.8,0,{transparent:true}),mUG=M(0x24303b,.08,.5,{transparent:true});
-const UP=new THREE.Group();S.add(UP);
-const FL=9,SH=3;
-function slab(x0,x1,z0,z1,y0,up){const g=up?UP:S,w=up?mUW:mHW,gl=up?mUG:mHG,cx=(x0+x1)/2,cz=(z0+z1)/2;
-  box(x1-x0,SH-.02,z1-z0,w,cx,y0+SH/2,cz,0,g);box(x1-x0+.06,1.45,z1-z0+.06,gl,cx,y0+1.55,cz,0,g)}
 const P=[[0,.5],[.5,0],[3.6,0],[7.4,4.8],[6.8,8.2],[0,8.2]];
-function slabShape(y0,up){const g=up?UP:S;const sh=new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));
-  const w=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:SH-.02,bevelEnabled:false}),up?mUW:mHW);w.rotation.x=-Math.PI/2;w.position.y=y0;w.castShadow=w.receiveShadow=true;g.add(w);
-  const gb=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:1.45,bevelEnabled:false}),up?mUG:mHG);gb.rotation.x=-Math.PI/2;gb.position.y=y0+.83;gb.scale.set(1.008,1.008,1);gb.position.x=-.03;g.add(gb)}
-for(let i=0;i<FL;i++){const y0=i*SH,up=i>2;
-  slab(-26,-.2,-1.2,13,y0,up);slab(7.6,34,-1.2,13,y0,up);slab(-.2,7.6,8.4,13,y0,up);
-  if(i!==2)slabShape(y0,up)}
-box(60.6,.5,14.6,mUW,4,FL*SH+.25,5.9,0,UP);
-// roof railing + lift tower
-box(6,2.4,5,mUW,14,FL*SH+1.5,9,0,UP);
-// entrance canopy + ground glass
-box(5,.2,2,mGraph,20,3.1,14,0,S);
-// second oval house of the complex (context)
-const mH2=M(0xe9ebee,.85);
-for(let i=0;i<8;i++){box(46,SH-.02,15,mH2,30,i*SH+SH/2,-34,.35,S);box(46.06,1.45,15.06,mHG,30,i*SH+1.55,-34,.35,S)}
-// courtyard paths
-box(18,.02,3,M(0xcfd3d6,.9),4,.01,24,0,S);
+// ---- surroundings: ground, sea, instanced trees ----
+S.fog=new THREE.Fog(0xdfe7ee,90,320);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(260,48),M(0xdde2d8,1));ground.rotation.x=-Math.PI/2;ground.position.y=-.02;ground.receiveShadow=true;S.add(ground);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(1000,500),M(0x4f9fd6,.25,.1));sea.rotation.x=-Math.PI/2;sea.position.set(0,.0,-330);S.add(sea);
+const beach=new THREE.Mesh(new THREE.PlaneGeometry(1000,16),M(0xe9dcc0,1));beach.rotation.x=-Math.PI/2;beach.position.set(0,.01,-72);S.add(beach);
+const trunk=M(0x6b5a48,.9);
+// ---- ЖК Avinion: овальный дом-кольцо с внутренним двором, 9 этажей; квартира на 3-м ----
+// x вдоль фасада, z вглубь; фасад с квартирой — z=0, двор — z от 10 до 28
+function stad(cx,cz,len,wid,rev){const a=(len-wid)/2,r=wid/2,pts=[];
+  for(let i=0;i<=20;i++){const t=-Math.PI/2+Math.PI*i/20;pts.push([cx+a+Math.cos(t)*r,cz+Math.sin(t)*r])}
+  for(let i=0;i<=20;i++){const t=Math.PI/2+Math.PI*i/20;pts.push([cx-a+Math.cos(t)*r,cz+Math.sin(t)*r])}
+  const v=pts.map(([x,z])=>new THREE.Vector2(x,-z));return rev?v.reverse():v}
+const BX=3.7,BZ=19,BL=66,BW=38,IL=46,IW=18;
+function ring(o,h,{ol=BL,ow=BW,il=IL,iw=IW,cx=BX,cz=BZ}={}){
+  const s=new THREE.Shape(stad(cx,cz,ol,ow));s.holes.push(new THREE.Path(stad(cx,cz,il,iw,true)));
+  const g=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:4});g.rotateX(-Math.PI/2);g.translate(0,o,0);return g}
+const merge=gs=>mergeGeometries(gs,false);
+function mesh(g,m,p=S,sh=true){const x=new THREE.Mesh(g,m);x.castShadow=sh&&SHADOW;x.receiveShadow=SHADOW;p.add(x);return x}
+const FL=9,SH=3;
+const wallC=0xf3efe8;
+const mHW=M(wallC,.85),mHG=M(0x6f8496,.12,.7),mSlab=M(0xffffff,.6);
+const mUW=M(wallC,.85,0,{transparent:true}),mUG=M(0x6f8496,.12,.7,{transparent:true}),mUS=M(0xffffff,.6,0,{transparent:true});
+// floor-3 pieces: the box around our flat is cut away (clipIntersection)
+const AB=[new THREE.Plane(new THREE.Vector3(-1,0,0),-.15),new THREE.Plane(new THREE.Vector3(1,0,0),-7.55),new THREE.Plane(new THREE.Vector3(0,0,-1),-1.5),new THREE.Plane(new THREE.Vector3(0,0,1),-8.35)];
+const mFW=M(wallC,.85,0,{clippingPlanes:AB,clipIntersection:true,side:THREE.DoubleSide}),mFG=M(0x6f8496,.12,.7,{clippingPlanes:AB,clipIntersection:true});
+const UP=new THREE.Group();S.add(UP);
+const band=y=>ring(y+.85,1.35,{ol:BL+.08,ow:BW+.08,il:IL-.08,iw:IW-.08});
+const slab=y=>ring(y-.09,.18,{ol:BL+1.4,ow:BW+1.4,il:BL,iw:BW});
+mesh(ring(0,6),mHW);mesh(merge([band(0),band(3)]),mHG,S,false);mesh(merge([slab(3),slab(6)]),mSlab);
+mesh(ring(6,3),mFW);mesh(band(6),mFG,S,false);
+mesh(ring(9,(FL-3)*SH),mUW,UP);
+const ub=[],us=[];for(let i=3;i<FL;i++){ub.push(band(i*SH));us.push(slab(i*SH))}us.push(slab(FL*SH));
+mesh(merge(ub),mUG,UP,false);mesh(merge(us),mUS,UP);
+// roof parapet & lift heads
+mesh(ring(FL*SH,.9,{ol:BL,ow:BW,il:BL-.5,iw:BW-.5}),mUW,UP);
+box(5,2.4,4,mUW,BX+14,FL*SH+1.2,BZ+12,0,UP);box(5,2.4,4,mUW,BX-14,FL*SH+1.2,BZ+12,0,UP);
+// ground-floor lobby glass + entrance canopy (courtyard side)
+box(6,.2,2.2,mGraph,BX+18,3.05,BZ+16.5,0,S);
+// courtyard lawn
+{const s=new THREE.Shape(stad(BX,BZ,IL,IW));const g=new THREE.ShapeGeometry(s);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,M(0x8fbf7a,1));m.position.y=.02;m.receiveShadow=SHADOW;S.add(m)}
+// second oval house of the complex
+mesh(ring(0,24,{cx:BX+12,cz:BZ+62,ol:60,ow:34,il:40,iw:14}),M(0xe8e4dc,.85),S,false);
+{const bs=[];for(let i=0;i<8;i++)bs.push(ring(i*SH+.75,1.55,{cx:BX+12,cz:BZ+62,ol:60.08,ow:34.08,il:39.9,iw:13.9}));mesh(merge(bs),mHG,S,false)}
+// trees: instanced (2 draw calls)
+{const pos=[];const add=(x,z,s)=>pos.push([x,z,s]);
+ for(let i=0;i<16;i++){const t=i/16*Math.PI*2;add(BX+Math.cos(t)*17,BZ+Math.sin(t)*5.5,.8+Math.random()*.3)}
+ for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=48+Math.random()*90,x=BX+Math.cos(a)*r,z=BZ+Math.sin(a)*r*.8;if(z<-55)continue;if(Math.abs(x-BX-12)<36&&Math.abs(z-BZ-62)<22)continue;add(x,z,.8+Math.random()*.7)}
+ for(let i=0;i<14;i++)add(BX-30+i*5,-10-Math.random()*6,.8);
+ const tg=new THREE.CylinderGeometry(.15,.2,2.2,6);tg.translate(0,1.1,0);const cg=new THREE.IcosahedronGeometry(1.6,1);cg.translate(0,3.1,0);
+ const ti=new THREE.InstancedMesh(tg,trunk,pos.length),ci=new THREE.InstancedMesh(cg,mLeaf,pos.length),mx=new THREE.Matrix4(),col=new THREE.Color();
+ pos.forEach(([x,z,s],i)=>{mx.makeScale(s,s,s).setPosition(x,0,z);ti.setMatrixAt(i,mx);ci.setMatrixAt(i,mx);ci.setColorAt(i,col.set(i%3?0x4e8a4a:0x6aa35a))});
+ ci.castShadow=SHADOW;S.add(ti,ci)}
 
 // ---- apartment shell ----
 const shp=()=>new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));
@@ -380,25 +401,25 @@ box(.4,.02,.25,mSea,1.2,.012,7.3);box(.04,.5,.25,mSea,.12,1.0,7.3);
 // ---- lights & mood ----
 const hemi=new THREE.HemisphereLight(0xffffff,0xb8bec6,.65);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(CX+30,FY+40,CZ-25);sun.target.position.set(CX,FY,CZ);sun.castShadow=true;
-sun.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:150});sun.shadow.bias=-.0004;S.add(sun,sun.target);
+sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:160});sun.shadow.bias=-.0004;S.add(sun,sun.target);
 const warm=[[1.75,1.8,2.65,1.2,4],[3.65,1.5,.6,1.4,3.5],[6.6,1.2,5.85,.9,3],[5.6,1.2,3.3,.6,2.5]].map(([x,y,z,i,d])=>{const l=new THREE.PointLight(0xffc680,0,d);l.userData.i=i;l.position.set(x,y,z);APT.add(l);return l});
-const DAY={bg:dark?0x1b232c:0xdfe7ee,sun:2.2,sunC:0xffffff,hemi:.65,warm:0,lamp:.3,scr:.7,exp:1.05,sea:0x4f9fd6,glass:0x24303b};
+const DAY={bg:dark?0x1b232c:0xdfe7ee,sun:2.2,sunC:0xffffff,hemi:.65,warm:0,lamp:.3,scr:.7,exp:1.05,sea:0x4f9fd6,glass:0x6f8496};
 const EVE={bg:0x1b2333,sun:.35,sunC:0xff9a5a,hemi:.18,warm:1,lamp:3,scr:1.4,exp:1.2,sea:0x1d3550,glass:0x8a6a3a};
 let eve=false;
 function mood(){const m=eve?EVE:DAY;S.background=new THREE.Color(m.bg);S.fog.color.set(m.bg);sun.intensity=m.sun;sun.color.set(m.sunC);hemi.intensity=m.hemi;
   warm.forEach(l=>l.intensity=m.warm*l.userData.i);mWarm.emissiveIntensity=m.lamp;screens.forEach(s=>s.material.emissiveIntensity=m.scr);R.toneMappingExposure=m.exp;sea.material.color.set(m.sea);
-  for(const g of[mHG,mUG]){g.color.set(m.glass);g.emissive=new THREE.Color(eve?0x4a3315:0);}
+  for(const g of[mHG,mUG,mFG]){g.color.set(m.glass);g.emissive=new THREE.Color(eve?0x4a3315:0);}
   $('mood').textContent=eve?'День':'Вечер'}
 mood();
 $('mood').addEventListener('click',()=>{eve=!eve;mood()});
 
 // ---- upper floors fade ----
-function upOp(o){mUW.opacity=mUG.opacity=o;mUW.depthWrite=mUG.depthWrite=o>.98;UP.visible=o>.01}
+function upOp(o){mUW.opacity=mUG.opacity=mUS.opacity=o;mUW.depthWrite=mUG.depthWrite=mUS.depthWrite=o>.98;UP.visible=o>.01}
 upOp(1);
 
 // ---- views ----
-const V={'3d':[[-7.5,10.5,9.5],[0,0,0]],top:[[0,13.5,.01],[0,0,0]],in:[[3.5,1.6,7.1],[3.2,1.0,1.2],1],house:[[-34,30,46],[4,-1,4]],far:[[-60,55,95],[6,4,4]]};
-const fitK=()=>{const a=C.aspect;return a<1?Math.min(1.9,1.05/a):1};
+const V={'3d':[[-7.5,10.5,9.5],[0,0,0]],top:[[0,13.5,.01],[0,0,0]],in:[[3.5,1.6,7.1],[3.2,1.0,1.2],1],house:[[-26,26,-58],[0,-1,12]],far:[[-80,75,-150],[0,0,15]]};
+const fitK=()=>{const a=C.aspect;return a<1?Math.min(2.4,1.1/a):1};
 function target(k){const[p,t,abs]=V[k];if(abs)return[new THREE.Vector3(p[0],FY+p[1],p[2]),new THREE.Vector3(t[0],FY+t[1],t[2])];const f=fitK();return[new THREE.Vector3(CX+p[0]*f,FY+p[1]*f,CZ+p[2]*f),new THREE.Vector3(CX+t[0],FY+t[1],CZ+t[2])]}
 const cutB=$('walls');
 function setWalls(full){cut.constant=full?1000:FY+1.25;cutB.textContent=full?'Стены: полные':'Стены: срез'}
