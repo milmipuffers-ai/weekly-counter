@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Студия 3D хай-тек</title>
-<meta name="claude:search" content="Интерактивная 3D-планировка однокомнатной квартиры-студии 49,9 м² в стиле хай-тек в бело-серых тонах, с режимами дня и вечера. В студии двуспальная кровать, рабочее место с двумя мониторами, кухня, растения и картины. Отдельные вкладки показывают данные объявления с ценой и площадями, калькулятор ипотеки под 3% и карту с адресом дома. Это интерьерная визуализация и карточка объекта недвижимости.">
+<title>Квартира в ЖК Avinion</title>
+<meta name="claude:search" content="Интерактивная 3D-карта Одессы с объёмными домами и морем. Камера влетает в жилой дом и в квартиру-студию 49,9 м² на третьем этаже, отделанную в стиле хай-тек в бело-серых тонах; при выходе снова показывается карта. Внутри есть двуспальная кровать, рабочее место с двумя мониторами, кухня и растения, можно включить вечерний режим. Рядом карточка объекта с ценой, площадями и калькулятором ипотеки под 3%.">
 <style>
 /* VOICE: спокойный, точный, как макет дизайнера интерьеров
-   IDEA: белый архитектурный макет на подиуме + карточка объекта
-   PICTURE: 3D-сцена на весь экран; инфо и карта выезжают листом
-   COLOUR and TYPE: белый/графит, морской синий акцент; Manrope
-   LAYOUT: сцена full-bleed, вкладки снизу на телефоне, справа на десктопе */
-:root{color-scheme:light dark;--bg:light-dark(#eceef0,#15171a);--ink:light-dark(#16191d,#e9ecef);--mut:light-dark(#5d646c,#9aa3ad);--card:light-dark(rgba(255,255,255,.9),rgba(24,27,31,.92));--solid:light-dark(#fff,#1b1e22);--line:light-dark(#d9dde2,#2c3137);--acc:#2f7fb8;--warn:light-dark(#9a5b00,#ffb547)}
+   IDEA: полёт с городской 3D-карты внутрь дома и в квартиру
+   PICTURE: карта и 3D-сцена на весь экран, переход наплывом
+   COLOUR and TYPE: белый/графит, оранжевый для своего дома, морской синий; Manrope
+   LAYOUT: сцена full-bleed, вкладки снизу на телефоне, сверху справа на десктопе */
+:root{color-scheme:light dark;--bg:light-dark(#eceef0,#15171a);--ink:light-dark(#16191d,#e9ecef);--mut:light-dark(#5d646c,#9aa3ad);--card:light-dark(rgba(255,255,255,.9),rgba(24,27,31,.92));--solid:light-dark(#fff,#1b1e22);--line:light-dark(#d9dde2,#2c3137);--acc:#2f7fb8;--org:#f28c28;--warn:light-dark(#9a5b00,#ffb547)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -21,12 +21,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 </head>
 <body>
 <style>
-#scene{position:fixed;inset:0;touch-action:none}
-#load{position:fixed;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mut)}
-.head{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:3;pointer-events:none}
+.layer{position:fixed;inset:0;transition:opacity .8s ease}
+.layer.off{opacity:0;pointer-events:none}
+#scene{touch-action:none}
+#mapmsg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:14px;pointer-events:none}
+.head{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:4;pointer-events:none}
 .badge{pointer-events:auto;background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .badge h1{margin:0;font-size:17px;line-height:1.2}
 .badge p{margin:2px 0 0;font-size:13px;color:var(--mut)}
@@ -34,9 +37,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .tabs{pointer-events:auto;display:flex;gap:4px;background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:4px}
 .tabs button,.views button{min-height:40px;padding:0 15px;border-radius:999px;white-space:nowrap}
 .tabs button.on,.views button.on{background:var(--ink);color:var(--bg)}
-.views{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:4px;z-index:3;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+.views{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:4px;z-index:4;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
 .views::-webkit-scrollbar{display:none}
+.fly{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;min-height:52px;padding:0 26px;border-radius:999px;background:var(--org);color:#fff;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.hide{display:none!important}
 body.clean .badge{display:none}
+.pin{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.pin span{background:var(--org);color:#fff;font:700 13px Manrope,sans-serif;padding:6px 10px;border-radius:10px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.pin i{width:2px;height:46px;background:var(--org)}
+.pin em{width:12px;height:12px;border-radius:50%;background:var(--org);border:2px solid #fff}
 @media(max-width:600px){
  .head{flex-direction:column-reverse;align-items:stretch}
  .badge{padding:8px 12px}.badge h1{font-size:15px}
@@ -44,21 +53,24 @@ body.clean .badge{display:none}
  .tabs button{flex:1;min-height:46px}
  .views{bottom:calc(70px + env(safe-area-inset-bottom));left:8px;right:8px;transform:none;max-width:none}
  .views button{padding:0 12px;font-size:13px;flex:none}
+ .fly{bottom:calc(72px + env(safe-area-inset-bottom))}
 }
 </style>
-<div id="load">Загружаю 3D-модель…</div>
-<div id="scene"></div>
+<div id="map" class="layer"></div>
+<div id="mapmsg">Загружаю 3D-карту Одессы…</div>
+<div id="scene" class="layer off"></div>
 <div class="head">
-  <div class="badge"><h1>ЖК Avinion · 1-к квартира</h1><p><b>49,9 м²</b> · 3/9 этаж · <b>$49 999</b></p></div>
-  <nav class="tabs" aria-label="Разделы"><button data-t="model" class="on">Модель</button><button data-t="info">Квартира</button><button data-t="map">Карта</button></nav>
+  <div class="badge"><h1>ЖК Avinion · 1-к квартира</h1><p><b>49,9 м²</b> · 3 этаж · <b>$49 999</b></p></div>
+  <nav class="tabs" aria-label="Разделы"><button data-t="map" class="on">Карта</button><button data-t="apt">Квартира</button><button data-t="info">Инфо</button></nav>
 </div>
-<div class="views" id="views" role="group" aria-label="Вид">
-  <button data-v="3d" class="on">3D</button><button data-v="top">Сверху</button><button data-v="in">Изнутри</button>
-  <button id="walls">Стены: срез</button><button id="mood">Вечер</button><button id="lbl">Скрыть надпись</button>
+<button class="fly" id="enter">Влететь в квартиру</button>
+<div class="views hide" id="views" role="group" aria-label="Вид">
+  <button data-v="3d" class="on">3D</button><button data-v="top">Сверху</button><button data-v="in">Изнутри</button><button data-v="house">Весь дом</button>
+  <button id="walls">Стены: срез</button><button id="mood">Вечер</button><button id="lbl">Скрыть надпись</button><button id="exit">Вылететь на карту</button>
 </div>
 
 <style>
-.sheet{position:fixed;z-index:2;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--solid);border-left:1px solid var(--line);overflow-y:auto;padding:calc(84px + env(safe-area-inset-top)) 20px 28px;transform:translateX(105%);transition:transform .3s ease}
+.sheet{position:fixed;z-index:3;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--solid);border-left:1px solid var(--line);overflow-y:auto;padding:calc(84px + env(safe-area-inset-top)) 20px 28px;transform:translateX(105%);transition:transform .3s ease}
 .sheet.open{transform:none}
 .sheet h2{font-size:22px;line-height:1.15;margin:4px 0 12px}
 .sheet h3{font-size:15px;margin:22px 0 8px}
@@ -83,9 +95,6 @@ dt{color:var(--mut)}dd{text-align:right}
 .pay span{font-size:12.5px;color:var(--mut)}
 .note{font-size:12.5px;color:var(--mut);margin-top:10px}
 .sheet a{color:var(--acc)}
-.mapbox{position:relative;height:min(58vh,460px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
-.mapbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.mapbox p{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mut);font-size:14px;margin:0}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btns a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600}
 .btns a.alt{background:none;color:var(--ink);border:1px solid var(--line)}
@@ -113,6 +122,10 @@ dt{color:var(--mut)}dd{text-align:right}
     <dt>Продавец</dt><dd>посредник</dd>
   </dl>
   <div class="tags"><span>єОселя</span><span>єВідновлення</span><span>закрытый двор</span><span>охрана</span><span>доступный вход</span><span>сверено с техпаспортом</span></div>
+  <div class="btns">
+    <a href="https://www.google.com/maps/search/?api=1&query=46.376372,30.738322" target="_blank" rel="noopener">Google Maps</a>
+    <a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=46.376372,30.738322" target="_blank" rel="noopener">Маршрут</a>
+  </div>
 
   <h3>Что проверить до задатка</h3>
   <div class="warn"><b>Возраст дома.</b> По объявлению дом 2021 года, а по действующим правилам єОселі в большинстве регионов дом должен быть не старше 3 лет. Нужно спросить в банке, пройдёт ли квартира, и проверить дату ввода в эксплуатацию.</div>
@@ -129,32 +142,13 @@ dt{color:var(--mut)}dd{text-align:right}
     </div>
     <p class="note" id="cnote"></p>
   </div>
-  <p class="note">Данные взяты из объявления DIM.RIA №34294721. Курс посчитан по цене в объявлении: 45,40 грн за $1. Расчёт ориентировочный, без страховки и сборов. <a href="https://dom.ria.com/uk/realty-prodaja-kvartira-odessa-dacha-kovaljovskogo-dacha-kovalevskogo-ulitsa-34294721.html">Открыть объявление</a></p>
-</section>
-
-<section class="sheet" id="map" aria-label="Карта">
-  <p class="sub" style="margin:0">Расположение</p>
-  <h2>вул. Дача Ковалевського, 91, корп. 1</h2>
-  <p class="sub">Микрорайон Дача Ковалевского, рядом парк и море</p>
-  <div class="mapbox"><p>Карта загружается… Если не появилась, откройте её кнопкой ниже.</p><iframe id="gmap" title="Карта: вул. Дача Ковалевського, 91" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-  <div class="btns">
-    <a href="https://www.google.com/maps/search/?api=1&query=%D0%9E%D0%B4%D0%B5%D1%81%D0%B0%2C%20%D0%B2%D1%83%D0%BB.%20%D0%94%D0%B0%D1%87%D0%B0%20%D0%9A%D0%BE%D0%B2%D0%B0%D0%BB%D0%B5%D0%B2%D1%81%D1%8C%D0%BA%D0%BE%D0%B3%D0%BE%2C%2091" target="_blank" rel="noopener">Открыть в Google Maps</a>
-    <a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=%D0%9E%D0%B4%D0%B5%D1%81%D0%B0%2C%20%D0%B2%D1%83%D0%BB.%20%D0%94%D0%B0%D1%87%D0%B0%20%D0%9A%D0%BE%D0%B2%D0%B0%D0%BB%D0%B5%D0%B2%D1%81%D1%8C%D0%BA%D0%BE%D0%B3%D0%BE%2C%2091" target="_blank" rel="noopener">Маршрут</a>
-  </div>
-  <p class="note">Точка на карте ставится по адресу автоматически. Точный корпус лучше уточнить на просмотре.</p>
+  <p class="note">Данные взяты из объявления DIM.RIA №34294721. Курс посчитан по цене в объявлении: 45,40 грн за $1. Расчёт ориентировочный, без страховки и сборов. Здания на карте из OpenStreetMap; квартира и дом в 3D смоделированы по плану примерно. <a href="https://dom.ria.com/uk/realty-prodaja-kvartira-odessa-dacha-kovaljovskogo-dacha-kovalevskogo-ulitsa-34294721.html">Открыть объявление</a></p>
 </section>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const tabs=document.querySelectorAll('.tabs button');
-function tab(t){tabs.forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  $('info').classList.toggle('open',t==='info');$('map').classList.toggle('open',t==='map');
-  $('views').style.display=t==='model'?'':'none';
-  if(t==='map'&&!$('gmap').src)$('gmap').src='https://maps.google.com/maps?q=%D0%9E%D0%B4%D0%B5%D1%81%D0%B0%2C%20%D0%B2%D1%83%D0%BB.%20%D0%94%D0%B0%D1%87%D0%B0%20%D0%9A%D0%BE%D0%B2%D0%B0%D0%BB%D0%B5%D0%B2%D1%81%D1%8C%D0%BA%D0%BE%D0%B3%D0%BE%2C%2091&z=16&output=embed';}
-tabs.forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
 $('lbl').addEventListener('click',()=>{const c=document.body.classList.toggle('clean');$('lbl').textContent=c?'Показать надпись':'Скрыть надпись'});
-// mortgage calc
 const PRICE=49999,FX=45.40;
 const ann=(P,r,n)=>r?P*r/(1-(1+r)**-n):P/n;
 const usd=v=>'$'+Math.round(v).toLocaleString('ru-RU'),uah=v=>Math.round(v*FX).toLocaleString('ru-RU')+' грн';
@@ -166,26 +160,71 @@ function calc(){const dp=+$('dp').value,y=+$('tm').value,L=PRICE*(1-dp/100),n=y*
 $('dp').addEventListener('input',calc);$('tm').addEventListener('input',calc);calc();
 }
 </script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 {
-const host=document.getElementById('scene'),mobile=matchMedia('(max-width:600px)').matches;
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mobile=matchMedia('(max-width:600px)').matches;
+const ease=k=>k<.5?4*k*k*k:1-(-2*k+2)**3/2;
+const tween=(ms,f)=>new Promise(res=>{if(reduce)ms=1;const s=performance.now();(function st(t){const k=Math.min(1,(t-s)/ms);f(ease(k),k);k<1?requestAnimationFrame(st):res()})(s)});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const LL=[30.738322,46.376372];
+
+// ================= MAP =================
+let map=null,spin=false,ready=false;
+function spinLoop(){if(!spin||!map)return;map.rotateTo(map.getBearing()+8,{duration:2000,easing:t=>t});}
+try{
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[30.74,46.44],zoom:11.3,pitch:0,bearing:0,maxPitch:80,antialias:true,attributionControl:{compact:true}});
+  map.on('error',e=>console.warn(e&&e.error));
+  map.on('load',()=>{
+    ready=true;$('mapmsg').remove();
+    const st=map.getStyle(),src=Object.keys(st.sources).find(k=>st.sources[k].type==='vector');
+    if(map.getLayer('building-3d'))map.setPaintProperty('building-3d','fill-extrusion-color','#eceef1'),map.setPaintProperty('building-3d','fill-extrusion-opacity',.92);
+    else map.addLayer({id:'building-3d',type:'fill-extrusion',source:src,'source-layer':'building',minzoom:13,paint:{'fill-extrusion-color':'#eceef1','fill-extrusion-height':['coalesce',['get','render_height'],9],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.92}});
+    map.addSource('mine',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'mine',type:'fill-extrusion',source:'mine',paint:{'fill-extrusion-color':'#f28c28','fill-extrusion-height':['+',['get','h'],.4],'fill-extrusion-base':0,'fill-extrusion-opacity':.95}});
+    const el=document.createElement('div');el.className='pin';el.innerHTML='<span>Твоя квартира · 3 этаж</span><i></i><em></em>';
+    new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(LL).addTo(map);
+    map.flyTo({center:LL,zoom:16.9,pitch:62,bearing:-35,duration:reduce?0:6500,essential:true});
+    map.once('moveend',()=>{highlight();spin=true;spinLoop()});
+  });
+  map.on('moveend',()=>{if(spin)spinLoop()});
+  for(const ev of['mousedown','touchstart','wheel'])map.on(ev,()=>spin=false);
+}catch(e){$('mapmsg').textContent='3D-карта не запустилась на этом устройстве. Нажмите «Влететь в квартиру».'}
+function highlight(){
+  if(!map||!map.getLayer('building-3d'))return;
+  const p=map.project(LL),r=mobile?60:90;
+  const fs=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:['building-3d']});
+  const cen=f=>{const c=(f.geometry.type==='Polygon'?f.geometry.coordinates[0]:f.geometry.coordinates[0][0]);let x=0,y=0;c.forEach(q=>{x+=q[0];y+=q[1]});return[x/c.length,y/c.length]};
+  const big=fs.filter(f=>(f.properties.render_height||0)>=12);
+  if(!big.length)return;
+  // корпус 1 — северо-западный из двух овальных домов
+  let best=null,bs=-1e9;for(const f of big){const[x,y]=cen(f);const s=(y-LL[1])*1.4-(x-LL[0]);if(s>bs){bs=s;best=f}}
+  const id=best.id,pick=big.filter(f=>id!==undefined?f.id===id:f===best);
+  map.getSource('mine').setData({type:'FeatureCollection',features:pick.map(f=>({type:'Feature',geometry:f.geometry,properties:{h:f.properties.render_height||24}}))});
+}
+const mapFly=o=>new Promise(r=>{if(!map||!ready){r();return}map.once('moveend',()=>r());map.flyTo({...o,duration:reduce?0:o.duration,essential:true})});
+
+// ================= 3D =================
+const host=$('scene');
 const R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,mobile?1.75:2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio,mobile?1.6:2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.localClippingEnabled=true;
-host.appendChild(R.domElement);document.getElementById('load').remove();
+host.appendChild(R.domElement);
 const S=new THREE.Scene();
 const th=document.documentElement.dataset.theme,dark=th==='dark'||(!th&&matchMedia('(prefers-color-scheme: dark)').matches);
 const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
-const C=new THREE.PerspectiveCamera(42,1,0.05,200);
-const O=new OrbitControls(C,R.domElement);O.enableDamping=true;O.maxPolarAngle=Math.PI*0.495;O.minDistance=1.5;O.maxDistance=30;
-const CX=3.7,CZ=4.1;
+const C=new THREE.PerspectiveCamera(42,1,0.05,500);
+const O=new OrbitControls(C,R.domElement);O.enableDamping=true;O.maxPolarAngle=Math.PI*0.495;O.minDistance=1.5;O.maxDistance=120;
+const FY=6,CX=3.7,CZ=4.1;
+const APT=new THREE.Group();APT.position.y=FY;S.add(APT);
 
 const M=(c,r=.5,m=0,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
-const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),1.25);
+const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),FY+1.25);
 const mWall=M(0xf4f5f6,.85,0,{clippingPlanes:[cut]});
 const mAccent=M(0x3b4046,.7,0,{clippingPlanes:[cut]});
 const mGlass=new THREE.MeshPhysicalMaterial({color:0xcfe6f5,roughness:.05,transmission:.9,transparent:true,opacity:.3,clippingPlanes:[cut]});
@@ -197,24 +236,50 @@ const mLeaf=M(0x4e8a4a,.7,0),mLeaf2=M(0x6aa35a,.7,0),mPot=M(0x2a2e33,.4,.1),mOra
 const mLed=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xdff1ff,emissiveIntensity:2.2});
 const mWarm=new THREE.MeshStandardMaterial({color:0xfff3e0,emissive:0xffc680,emissiveIntensity:.3});
 
-function box(w,h,d,mat,x,y,z,ry=0,p=S){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;p.add(m);return m}
-function cyl(rt,rb,h,mat,x,y,z,p=S,seg=28){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-function sph(r,mat,x,y,z,p=S,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;p.add(m);return m}
-function grp(x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;S.add(g);return g}
+function box(w,h,d,mat,x,y,z,ry=0,p=APT){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function cyl(rt,rb,h,mat,x,y,z,p=APT,seg=28){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function sph(r,mat,x,y,z,p=APT,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;p.add(m);return m}
+function grp(x,z,ry=0,p=APT){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;p.add(g);return g}
 function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
 
-// ---- surroundings: ground, sea, sky ----
-S.fog=new THREE.Fog(0xdfe7ee,25,90);
-const ground=new THREE.Mesh(new THREE.CircleGeometry(60,48),M(0xe3e6e2,1));ground.rotation.x=-Math.PI/2;ground.position.y=-.32;ground.receiveShadow=true;S.add(ground);
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(400,120),M(0x4f9fd6,.25,.1));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.3,-75);S.add(sea);
-for(let i=0;i<14;i++){const x=-30+Math.random()*60,z=-8-Math.random()*8;if(Math.abs(x-CX)<9&&z>-11)continue;const g=grp(x,z);cyl(.12,.15,1.6,M(0x6b5a48,.9),0,.5,0,g);sph(1+Math.random()*.6,i%2?mLeaf:mLeaf2,0,2,0,g,1,.9,1)}
+// ---- surroundings: ground, courtyard trees, sea ----
+S.fog=new THREE.Fog(0xdfe7ee,60,260);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(220,64),M(0xdfe3dc,1));ground.rotation.x=-Math.PI/2;ground.position.y=-.02;ground.receiveShadow=true;S.add(ground);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(900,400),M(0x4f9fd6,.25,.1));sea.rotation.x=-Math.PI/2;sea.position.set(60,.0,270);S.add(sea);
+const beach=new THREE.Mesh(new THREE.PlaneGeometry(900,14),M(0xe9dcc0,1));beach.rotation.x=-Math.PI/2;beach.position.set(60,.01,65);S.add(beach);
+const trunk=M(0x6b5a48,.9);
+function tree(x,z,s=1){const g=grp(x,z,0,S);cyl(.15*s,.2*s,2.2*s,trunk,0,1.1*s,0,g,8);sph(1.5*s,Math.random()<.5?mLeaf:mLeaf2,0,3*s,0,g,1,.9,1)}
+for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,r=34+Math.random()*80,x=CX+8+Math.cos(a)*r,z=CZ+Math.sin(a)*r*.7;if(z>58)continue;tree(x,z,.8+Math.random()*.6)}
+for(let i=0;i<10;i++)tree(-8+Math.random()*30,18+Math.random()*10,.7);
+
+// ---- the building: 9 storeys, ribbon windows; our flat on the 3rd ----
+const mHW=M(0xf6f7f8,.8),mHG=M(0x24303b,.08,.5);
+const mUW=M(0xf6f7f8,.8,0,{transparent:true}),mUG=M(0x24303b,.08,.5,{transparent:true});
+const UP=new THREE.Group();S.add(UP);
+const FL=9,SH=3;
+function slab(x0,x1,z0,z1,y0,up){const g=up?UP:S,w=up?mUW:mHW,gl=up?mUG:mHG,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  box(x1-x0,SH-.02,z1-z0,w,cx,y0+SH/2,cz,0,g);box(x1-x0+.06,1.45,z1-z0+.06,gl,cx,y0+1.55,cz,0,g)}
+const P=[[0,.5],[.5,0],[3.6,0],[7.4,4.8],[6.8,8.2],[0,8.2]];
+function slabShape(y0,up){const g=up?UP:S;const sh=new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));
+  const w=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:SH-.02,bevelEnabled:false}),up?mUW:mHW);w.rotation.x=-Math.PI/2;w.position.y=y0;w.castShadow=w.receiveShadow=true;g.add(w);
+  const gb=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:1.45,bevelEnabled:false}),up?mUG:mHG);gb.rotation.x=-Math.PI/2;gb.position.y=y0+.83;gb.scale.set(1.008,1.008,1);gb.position.x=-.03;g.add(gb)}
+for(let i=0;i<FL;i++){const y0=i*SH,up=i>2;
+  slab(-26,-.2,-1.2,13,y0,up);slab(7.6,34,-1.2,13,y0,up);slab(-.2,7.6,8.4,13,y0,up);
+  if(i!==2)slabShape(y0,up)}
+box(60.6,.5,14.6,mUW,4,FL*SH+.25,5.9,0,UP);
+// roof railing + lift tower
+box(6,2.4,5,mUW,14,FL*SH+1.5,9,0,UP);
+// entrance canopy + ground glass
+box(5,.2,2,mGraph,20,3.1,14,0,S);
+// second oval house of the complex (context)
+const mH2=M(0xe9ebee,.85);
+for(let i=0;i<8;i++){box(46,SH-.02,15,mH2,30,i*SH+SH/2,-34,.35,S);box(46.06,1.45,15.06,mHG,30,i*SH+1.55,-34,.35,S)}
+// courtyard paths
+box(18,.02,3,M(0xcfd3d6,.9),4,.01,24,0,S);
 
 // ---- apartment shell ----
-const P=[[0,.5],[.5,0],[3.6,0],[7.4,4.8],[6.8,8.2],[0,8.2]];
 const shp=()=>new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));
-const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp()),mFloor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;S.add(fl);
-const pod=new THREE.Mesh(new THREE.ExtrudeGeometry(shp(),{depth:.3,bevelEnabled:true,bevelSize:.12,bevelThickness:.02}),M(dark?0x2a2e33:0xffffff,.9));
-pod.rotation.x=-Math.PI/2;pod.position.y=-.305;pod.receiveShadow=true;S.add(pod);
+const fl=new THREE.Mesh(new THREE.ShapeGeometry(shp()),mFloor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;APT.add(fl);
 const H=2.75,T=.16;
 function seg(a,b,y0,y1,mat,t=T){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);return box(L,y1-y0,t,mat,(a[0]+b[0])/2,(y0+y1)/2,(a[1]+b[1])/2,-Math.atan2(dz,dx))}
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
@@ -256,7 +321,7 @@ box(.03,.03,2.6,mGraph,1.75,2.7,2.65);const pend=[];for(const z of[1.85,2.65,3.4
  box(.18,.3,.36,mSea,.55,.7,.05,-.25,g);box(.16,.28,.32,M(0xdfe3e7,.9),.5,.68,-.3,.2,g);
  for(const z of[-1.15,1.15]){box(.42,.36,.42,mGloss,.82,.3,z,0,g);cyl(.07,.1,.32,mChrome,.82,.64,z,g)}
  box(.15,.03,.2,M(0x2d4f78,.6),.8,.5,-1.15,.3,g);box(.15,.03,.2,M(0xb54a3a,.6),.8,.53,-1.12,.1,g);}
-{const r=new THREE.Mesh(new THREE.BoxGeometry(2.2,.01,2.6),M(0xcfd2d6,1));r.position.set(5.3,.006,5.85);r.receiveShadow=true;S.add(r)}
+{const r=new THREE.Mesh(new THREE.BoxGeometry(2.2,.01,2.6),M(0xcfd2d6,1));r.position.set(5.3,.006,5.85);r.receiveShadow=true;APT.add(r)}
 // slippers
 box(.1,.04,.26,mFabricG,4.85,.02,5.3,.2);box(.1,.04,.26,mFabricG,4.85,.02,5.5,.1);
 
@@ -295,10 +360,10 @@ function plant(x,z,s=1){const g=grp(x,z);cyl(.18*s,.14*s,.42*s,mPot,0,.21*s,0,g)
 plant(.65,.85,1.15);plant(6.7,4.35,.8);plant(4.35,7.25,1);
 // wall art on bathroom wall (facing living room)
 {const t=tex(512,384,(x,w,h)=>{const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#cfe3f2');gr.addColorStop(.55,'#f4efe6');gr.addColorStop(.56,'#2f7fb8');gr.addColorStop(1,'#1e5a8a');x.fillStyle=gr;x.fillRect(0,0,w,h);x.fillStyle='#f6b56b';x.beginPath();x.arc(w*.68,h*.38,46,0,7);x.fill();x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=3;for(let i=0;i<6;i++){x.beginPath();x.moveTo(40+i*30,h*.7+i*14);x.lineTo(w-40-i*30,h*.7+i*14);x.stroke()}});
- box(1.04,.8,.03,mGraph,1.15,1.6,5.93);const a=new THREE.Mesh(new THREE.PlaneGeometry(.96,.72),M(0xffffff,.8,0,{map:t}));a.position.set(1.15,1.6,5.913);a.rotation.y=Math.PI;S.add(a)}
+ box(1.04,.8,.03,mGraph,1.15,1.6,5.93);const a=new THREE.Mesh(new THREE.PlaneGeometry(.96,.72),M(0xffffff,.8,0,{map:t}));a.position.set(1.15,1.6,5.913);a.rotation.y=Math.PI;APT.add(a)}
 // small art over desk zone side wall near bed (two frames on right wall)
 {const t2=tex(256,320,(x,w,h)=>{x.fillStyle='#eef0f2';x.fillRect(0,0,w,h);x.fillStyle='#3b4046';x.fillRect(40,60,176,6);x.fillRect(40,90,120,6);x.fillStyle='#2f7fb8';x.beginPath();x.arc(128,200,60,0,7);x.fill()});
- const f=new THREE.Group();f.position.set(7.0,1.75,5.85);f.rotation.y=-Math.PI/2-.17;S.add(f);
+ const f=new THREE.Group();f.position.set(7.0,1.75,5.85);f.rotation.y=-Math.PI/2-.17;APT.add(f);
  for(const s of[-.32,.32]){box(.44,.56,.025,mGraph,s,0,0,0,f);const m=new THREE.Mesh(new THREE.PlaneGeometry(.38,.5),M(0xffffff,.8,0,{map:t2}));m.position.set(s,0,.014);f.add(m)}}
 // curtains
 for(const x of[.68,3.35])box(.3,2.45,.07,new THREE.MeshStandardMaterial({color:0xf2f3f4,roughness:1,transparent:true,opacity:.92,clippingPlanes:[cut]}),x,1.3,.2);
@@ -311,40 +376,70 @@ box(.8,.12,.45,mGloss,.5,.85,7.95);box(.4,.02,.3,mChrome,.5,.92,7.95);box(.6,.75
 box(.38,.4,.55,mGloss,1.75,.2,7.6);box(.4,.4,.12,mGloss,1.75,.6,7.85);box(.5,.8,.5,mGloss,1.75,.4,6.35);
 box(.4,.02,.25,mSea,1.2,.012,7.3);box(.04,.5,.25,mSea,.12,1.0,7.3);
 
+
 // ---- lights & mood ----
 const hemi=new THREE.HemisphereLight(0xffffff,0xb8bec6,.65);S.add(hemi);
-const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(9,9,-4);sun.target.position.set(CX,0,CZ);sun.castShadow=true;
-sun.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7});sun.shadow.bias=-.0004;S.add(sun,sun.target);
-const warm=[[1.75,1.8,2.65,1.2,4],[3.65,1.5,.6,1.4,3.5],[6.6,1.2,5.85,.9,3],[5.6,1.2,3.3,.6,2.5]].map(([x,y,z,i,d])=>{const l=new THREE.PointLight(0xffc680,0,d);l.userData.i=i;l.position.set(x,y,z);S.add(l);return l});
-const DAY={bg:dark?0x1b232c:0xdfe7ee,fog:dark?0x1b232c:0xdfe7ee,sun:2.2,sunC:0xffffff,hemi:.65,warm:0,lamp:.3,scr:.7,exp:1.05,sea:0x4f9fd6};
-const EVE={bg:0x1b2333,fog:0x1b2333,sun:.35,sunC:0xff9a5a,hemi:.18,warm:1,lamp:3,scr:1.4,exp:1.2,sea:0x1d3550};
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(CX+30,FY+40,CZ-25);sun.target.position.set(CX,FY,CZ);sun.castShadow=true;
+sun.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:150});sun.shadow.bias=-.0004;S.add(sun,sun.target);
+const warm=[[1.75,1.8,2.65,1.2,4],[3.65,1.5,.6,1.4,3.5],[6.6,1.2,5.85,.9,3],[5.6,1.2,3.3,.6,2.5]].map(([x,y,z,i,d])=>{const l=new THREE.PointLight(0xffc680,0,d);l.userData.i=i;l.position.set(x,y,z);APT.add(l);return l});
+const DAY={bg:dark?0x1b232c:0xdfe7ee,sun:2.2,sunC:0xffffff,hemi:.65,warm:0,lamp:.3,scr:.7,exp:1.05,sea:0x4f9fd6,glass:0x24303b};
+const EVE={bg:0x1b2333,sun:.35,sunC:0xff9a5a,hemi:.18,warm:1,lamp:3,scr:1.4,exp:1.2,sea:0x1d3550,glass:0x8a6a3a};
 let eve=false;
-function mood(){const m=eve?EVE:DAY;S.background=new THREE.Color(m.bg);S.fog.color.set(m.fog);sun.intensity=m.sun;sun.color.set(m.sunC);hemi.intensity=m.hemi;
+function mood(){const m=eve?EVE:DAY;S.background=new THREE.Color(m.bg);S.fog.color.set(m.bg);sun.intensity=m.sun;sun.color.set(m.sunC);hemi.intensity=m.hemi;
   warm.forEach(l=>l.intensity=m.warm*l.userData.i);mWarm.emissiveIntensity=m.lamp;screens.forEach(s=>s.material.emissiveIntensity=m.scr);R.toneMappingExposure=m.exp;sea.material.color.set(m.sea);
-  document.getElementById('mood').textContent=eve?'День':'Вечер'}
+  for(const g of[mHG,mUG]){g.color.set(m.glass);g.emissive=new THREE.Color(eve?0x4a3315:0);}
+  $('mood').textContent=eve?'День':'Вечер'}
 mood();
-document.getElementById('mood').addEventListener('click',()=>{eve=!eve;mood()});
+$('mood').addEventListener('click',()=>{eve=!eve;mood()});
+
+// ---- upper floors fade ----
+function upOp(o){mUW.opacity=mUG.opacity=o;mUW.depthWrite=mUG.depthWrite=o>.98;UP.visible=o>.01}
+upOp(1);
 
 // ---- views ----
-const V={'3d':[[-6.5,9,8.5],[0,0,0]],top:[[0,13.5,.01],[0,0,0]],in:[[1.2,1.6,7.2],[5.6,1.0,3.2],1]};
-let anim=null,cur='3d';
+const V={'3d':[[-7.5,10.5,9.5],[0,0,0]],top:[[0,13.5,.01],[0,0,0]],in:[[3.5,1.6,7.1],[3.2,1.0,1.2],1],house:[[-34,30,46],[4,-1,4]],far:[[-60,55,95],[6,4,4]]};
 const fitK=()=>{const a=C.aspect;return a<1?Math.min(1.9,1.05/a):1};
-function target(k){const[p,t,abs]=V[k];if(abs)return[new THREE.Vector3(...p),new THREE.Vector3(...t)];const f=fitK();return[new THREE.Vector3(CX+p[0]*f,p[1]*f,CZ+p[2]*f),new THREE.Vector3(CX+t[0],t[1],CZ+t[2])]}
-const cutB=document.getElementById('walls');
-function setWalls(full){cut.constant=full?100:1.25;cutB.textContent=full?'Стены: полные':'Стены: срез'}
-function go(k){cur=k;const[p1,t1]=target(k);anim={p0:C.position.clone(),t0:O.target.clone(),p1,t1,s:performance.now()};
-  if(k==='in')setWalls(true);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k))}
+function target(k){const[p,t,abs]=V[k];if(abs)return[new THREE.Vector3(p[0],FY+p[1],p[2]),new THREE.Vector3(t[0],FY+t[1],t[2])];const f=fitK();return[new THREE.Vector3(CX+p[0]*f,FY+p[1]*f,CZ+p[2]*f),new THREE.Vector3(CX+t[0],FY+t[1],CZ+t[2])]}
+const cutB=$('walls');
+function setWalls(full){cut.constant=full?1000:FY+1.25;cutB.textContent=full?'Стены: полные':'Стены: срез'}
+async function camTo(k,ms,onk){const[p1,t1]=target(k),p0=C.position.clone(),t0=O.target.clone();
+  await tween(ms,(e,k2)=>{C.position.lerpVectors(p0,p1,e);O.target.lerpVectors(t0,t1,e);onk&&onk(e,k2)})}
+let up=1;
+async function go(k){document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k));
+  if(k==='house'){setWalls(true);const u0=up;await camTo(k,1600,e=>{up=u0+(1-u0)*e;upOp(up)});return}
+  if(k==='in')setWalls(true);const u0=up;await camTo(k,1100,e=>{up=u0*(1-Math.min(1,e*1.6));upOp(up)});}
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
-cutB.addEventListener('click',()=>setWalls(cut.constant<5));
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let first=true;
-function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix();
-  if(first){const[p,t]=target('3d');C.position.copy(p);O.target.copy(t);first=false}}
-const ro=new ResizeObserver(size);ro.observe(host);size();
-R.setAnimationLoop(t=>{
-  if(anim){let k=reduce?1:Math.min(1,(t-anim.s)/900);k=k<.5?2*k*k:1-(-2*k+2)**2/2;
-    C.position.lerpVectors(anim.p0,anim.p1,k);O.target.lerpVectors(anim.t0,anim.t1,k);if(k>=1)anim=null}
-  O.update();R.render(S,C)});
+cutB.addEventListener('click',()=>setWalls(cut.constant<500));
+
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let active=false;
+function loop(){if(!active)return;O.update();R.render(S,C);requestAnimationFrame(loop)}
+
+// ================= TRANSITIONS =================
+let mode='map',busy=false;
+const tabs=document.querySelectorAll('.tabs button');
+function ui(){tabs.forEach(b=>b.classList.toggle('on',b.dataset.t===(document.getElementById('info').classList.contains('open')?'info':mode)));
+  $('views').classList.toggle('hide',mode!=='apt');$('enter').classList.toggle('hide',mode!=='map'||busy)}
+async function enter(){if(mode==='apt'||busy)return;busy=true;spin=false;ui();
+  if(map&&ready)await mapFly({center:LL,zoom:18.6,pitch:72,bearing:map.getBearing()-20,duration:2200});
+  const[p,t]=target('far');C.position.copy(p);O.target.copy(t);up=1;upOp(1);setWalls(true);
+  active=true;loop();host.classList.remove('off');$('map').classList.add('off');mode='apt';await wait(reduce?0:500);
+  await camTo('house',1800);
+  await camTo('3d',2600,(e)=>{up=1-Math.min(1,Math.max(0,(e-.35)/.45));upOp(up)});
+  setWalls(false);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='3d'));
+  busy=false;ui()}
+async function exit(){if(mode==='map'||busy)return;busy=true;ui();
+  setWalls(true);const u0=up;await camTo('far',2400,e=>{up=u0+(1-u0)*Math.min(1,e*1.8);upOp(up)});
+  $('map').classList.remove('off');host.classList.add('off');mode='map';ui();
+  await wait(reduce?0:800);active=false;
+  if(map&&ready){map.jumpTo({center:LL,zoom:18.6,pitch:72});await mapFly({center:LL,zoom:16.4,pitch:60,bearing:map.getBearing()+40,duration:3200});spin=true;spinLoop()}
+  busy=false;ui()}
+$('enter').addEventListener('click',enter);$('exit').addEventListener('click',exit);
+tabs.forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.t,inf=$('info');
+  if(t==='info'){inf.classList.toggle('open');ui();return}
+  inf.classList.remove('open');if(t==='apt')enter();else exit();ui()}));
+ui();
 }
 </script>
 </body>
