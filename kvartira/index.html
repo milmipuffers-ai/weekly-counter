@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Студия 3D хай-тек</title>
+<meta name="claude:search" content="Интерактивная 3D-планировка квартиры-студии около 50 м² в стиле хай-тек в бело-серых тонах. Модель можно вращать, приближать и переключать виды: сверху, в перспективе и изнутри. В студии есть двуспальная кровать, рабочее место с двумя мониторами, кухня вдоль стены, санузел и прихожая с шкафом. Это интерьерная визуализация, похожая на макет дизайн-проекта.">
+<style>
+/* VOICE: спокойный, точный, как макет дизайнера интерьеров
+   IDEA: белый архитектурный макет на подиуме с разрезом стен
+   PICTURE: 3D-сцена на весь экран, панель с подписями поверх
+   COLOUR and TYPE: белый/графит/холодный LED; Manrope
+   LAYOUT: сцена full-bleed, плавающая панель слева сверху, кнопки снизу */
+:root{color-scheme:light dark;--bg:light-dark(#eceef0,#15171a);--ink:light-dark(#16191d,#e9ecef);--card:light-dark(rgba(255,255,255,.86),rgba(24,27,31,.86));--line:light-dark(#d5d9de,#2c3137);--acc:#3aa7ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
+</head>
+<body>
+<style>
+#scene{position:fixed;inset:0}
+.panel{position:fixed;top:14px;left:14px;width:min(320px,calc(100vw - 28px));background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:16px 18px;z-index:2}
+.panel h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:700}
+.panel p{margin:0 0 10px;font-size:13px;opacity:.75}
+.panel ul{list-style:none;margin:0;padding:0;font-size:13.5px}
+.panel li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.panel li b{font-weight:600;white-space:nowrap}
+.panel details summary{cursor:pointer;font-size:13px;margin-top:8px;opacity:.8}
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px;z-index:2;max-width:calc(100vw - 20px)}
+.bar button{font:600 14px Manrope,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:999px;min-height:40px;padding:0 16px;cursor:pointer}
+.bar button.on{background:var(--ink);color:var(--bg)}
+.bar button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body.clean .panel,body.clean .hint{display:none}
+.hint{position:fixed;right:14px;top:14px;font-size:12px;opacity:.6;z-index:2}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:14px;opacity:.6}
+@media(max-width:600px){.panel{padding:12px 14px}.panel ul,.panel p{display:none}.panel details{display:block}.hint{display:none}}
+@media(min-width:601px){.panel details{display:none}}
+</style>
+<div id="load">Загружаю 3D-модель…</div>
+<div id="scene"></div>
+<div class="panel">
+  <h1>Студия в стиле хай-тек</h1>
+  <p>Около 50 м² по плану; размеры приблизительные, сделаны по фото плана</p>
+  <ul>
+    <li>Жилая зона (4)<b>35,2 м²</b></li>
+    <li>Кухня вдоль стены (3)<b>5,0 м²</b></li>
+    <li>Прихожая со шкафом (1)<b>5,0 м²</b></li>
+    <li>Санузел (2)<b>≈4,7 м²</b></li>
+    <li>Кровать<b>160 × 200 см</b></li>
+    <li>Рабочий стол, 2 монитора<b>160 × 70 см</b></li>
+  </ul>
+  <details><summary>Экспликация</summary>
+    <ul><li>Жилая зона<b>35,2 м²</b></li><li>Кухня<b>5,0 м²</b></li><li>Прихожая<b>5,0 м²</b></li><li>Кровать<b>160×200</b></li></ul>
+  </details>
+</div>
+<div class="hint">Тяните, чтобы вращать · колесо для масштаба</div>
+<div class="bar" role="group" aria-label="Вид">
+  <button id="v3d" class="on">3D</button>
+  <button id="vtop">Сверху</button>
+  <button id="vin">Изнутри</button>
+  <button id="walls">Стены: срез</button>
+  <button id="lbl">Скрыть надписи</button>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const host=document.getElementById('scene');
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.localClippingEnabled=true;
+host.appendChild(R.domElement);document.getElementById('load').remove();
+const S=new THREE.Scene();
+const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+S.background=new THREE.Color(dark?0x15171a:0xeceef0);
+const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const C=new THREE.PerspectiveCamera(42,1,0.05,100);
+const O=new OrbitControls(C,R.domElement);O.enableDamping=true;O.maxPolarAngle=Math.PI*0.495;
+const CX=3.7,CZ=4.1;
+
+// materials
+const M=(c,r=.5,m=0,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
+const cut=new THREE.Plane(new THREE.Vector3(0,-1,0),1.25);
+const mWall=M(0xf4f5f6,.85,0,{clippingPlanes:[cut]});
+const mAccent=M(0x3b4046,.7,0,{clippingPlanes:[cut]});
+const mGlass=new THREE.MeshPhysicalMaterial({color:0xcfe6f5,roughness:.05,transmission:.9,transparent:true,opacity:.35,clippingPlanes:[cut]});
+const mFrame=M(0x2b2f34,.35,.6,{clippingPlanes:[cut]});
+const mFloor=M(0xd9dcdf,.35,.05);
+const mGloss=M(0xfbfbfb,.12,0);
+const mGrey=M(0x9aa0a6,.5,.1);
+const mGraph=M(0x2a2e33,.35,.2);
+const mChrome=M(0xe6e8ea,.08,1);
+const mBlackGlass=M(0x0d0f12,.05,.3);
+const mFabric=M(0xe9eaec,.95,0);
+const mFabricG=M(0x7d848c,.9,0);
+const mLed=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xdff1ff,emissiveIntensity:2.2});
+const mScreen=new THREE.MeshStandardMaterial({color:0x0b1220,emissive:0x2a6fd6,emissiveIntensity:.55,roughness:.2});
+const mWood=M(0xbfb6aa,.6,0);
+
+function box(w,h,d,mat,x,y,z,ry=0,p=S){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function cyl(rt,rb,h,mat,x,y,z,p=S,seg=32){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function grp(x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;S.add(g);return g}
+
+// outer contour (plan metres; x right, z down)
+const P=[[0,.5],[.5,0],[3.6,0],[7.4,4.8],[6.8,8.2],[0,8.2]];
+const sh=new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));
+const fl=new THREE.Mesh(new THREE.ShapeGeometry(sh),mFloor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;S.add(fl);
+// podium
+const pod=new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:.3,bevelEnabled:true,bevelSize:.12,bevelThickness:.02}),M(dark?0x24282d:0xffffff,.9));
+pod.rotation.x=-Math.PI/2;pod.position.y=-.305;pod.receiveShadow=true;S.add(pod);
+
+const H=2.75,T=.16;
+function seg(a,b,y0,y1,mat,t=T){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);return box(L,y1-y0,t,mat,(a[0]+b[0])/2,(y0+y1)/2,(a[1]+b[1])/2,-Math.atan2(dz,dx))}
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+function wall(a,b,ops=[],mat=mWall,t=T){
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]);let s=0;
+  for(const o of ops.sort((p,q)=>p.f-q.f)){
+    if(o.f>s)seg(lerp(a,b,s/L),lerp(a,b,o.f/L),0,H,mat,t);
+    const p1=lerp(a,b,o.f/L),p2=lerp(a,b,o.t/L);
+    if(o.k==='win'){seg(p1,p2,0,.45,mat,t);seg(p1,p2,.45,.5,mFrame,t+.02);seg(p1,p2,.5,2.55,mGlass,.03);seg(p1,p2,2.55,H,mat,t);
+      const n=Math.max(1,Math.round((o.t-o.f)/1.1));for(let i=1;i<n;i++){const q=lerp(p1,p2,i/n);seg(lerp(q,p2,0),lerp(q,p2,.03/((o.t-o.f)||1)),.5,2.55,mFrame,.06)}}
+    else seg(p1,p2,2.1,H,mat,t);
+    s=o.t}
+  if(s<L)seg(lerp(a,b,s/L),b,0,H,mat,t);
+}
+// exterior
+wall(P[0],P[1],[{f:.05,t:.66,k:'win'}]);
+wall(P[1],P[2],[{f:.15,t:2.95,k:'win'}]);
+wall(P[2],P[3],[{f:.3,t:2.2,k:'win'}]);
+wall(P[3],P[4]);
+wall(P[4],P[5],[{f:3.3,t:4.25,k:'door'}]);
+wall(P[5],P[0]);
+// accent graphite panel behind the bed
+seg([7.33,4.95],[7.02,6.75],.0,H,mAccent,.04);
+// bathroom walls
+wall([0,6],[2.13,6],[],mWall,.1);
+wall([2.13,6],[2.13,8.2],[{f:.55,t:1.35,k:'door'}],mWall,.1);
+// entry door leaf (dark, chrome handle)
+box(.9,2.08,.05,mGraph,3.02,1.04,8.12);box(.04,.04,.2,mChrome,3.38,1.05,8.05);
+
+// ---- kitchen along left wall (zone 3) ----
+const kz0=1.15,kz1=5.0;
+box(.6,.86,kz1-kz0,mGloss,.32,.43,(kz0+kz1)/2);                      // base cabinets
+box(.62,.04,kz1-kz0,mGrey,.33,.88,(kz0+kz1)/2);                       // quartz top
+box(.36,.7,kz1-kz0,mGloss,.2,1.9,(kz0+kz1)/2);                        // upper cabinets
+box(.02,.015,kz1-kz0-.1,mLed,.38,1.545,(kz0+kz1)/2);                  // LED under uppers
+box(.02,.55,kz1-kz0,mBlackGlass,.03,1.2,(kz0+kz1)/2);                 // black glass backsplash
+box(.5,.01,.6,mBlackGlass,.32,.905,2.0);                              // induction hob
+cyl(.18,.18,.012,mChrome,.32,.9,3.6);cyl(.015,.015,.3,mChrome,.12,1.05,3.6); // sink + tap
+box(.62,2.2,.82,mChrome,.33,1.1,5.45);                                // steel fridge column
+// island table + bar stools
+{const g=grp(1.75,2.65);box(1.3,.04,.6,mGloss,0,.92,0,0,g);box(.06,.9,.5,mChrome,-.55,.45,0,0,g);box(.06,.9,.5,mChrome,.55,.45,0,0,g);
+ for(const z of[.48,-.48]){cyl(.19,.19,.06,mFabricG,0,.66,z,g);cyl(.02,.02,.63,mChrome,0,.32,z,g);cyl(.2,.2,.02,mChrome,0,.01,z,g)}}
+
+// ---- bed 160x200, headboard to right wall ----
+{const g=grp(6.0,5.85,0);
+ box(2.05,.28,1.68,mGraph,0,.2,0,0,g);                       // floating base
+ box(1.9,.02,1.5,mLed,0,.05,0,0,g);                          // under-bed LED glow
+ box(2.0,.24,1.6,mFabric,-.02,.46,0,0,g);                    // mattress
+ box(1.25,.06,1.64,mFabricG,-.42,.6,0,0,g);                  // throw
+ box(.12,1.05,1.9,mFabricG,1.04,.55,0,0,g);                  // upholstered headboard
+ box(.02,.02,1.9,mLed,1.0,1.1,0,0,g);                        // LED line
+ for(const z of[-.42,.42])box(.38,.14,.6,mFabric,.72,.66,z,0,g);
+ for(const z of[-1.15,1.15]){box(.42,.36,.42,mGloss,.82,.3,z,0,g);cyl(.07,.1,.32,mChrome,.82,.64,z,g)} }
+// rug
+{const r=new THREE.Mesh(new THREE.BoxGeometry(2.2,.01,2.6),M(0xcfd2d6,1));r.position.set(5.3,.006,5.85);r.receiveShadow=true;S.add(r)}
+
+// ---- desk with two monitors along the angled wall ----
+{const a=P[2],b=P[3],L=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,nx=-dz,nz=dx; // inward normal
+ const d=3.95,cx=a[0]+dx*d+nx*.45,cz=a[1]+dz*d+nz*.45;
+ const g=grp(cx,cz,-Math.atan2(dz,dx));                     // local +x along wall, local +z = inward
+ box(1.6,.035,.7,mGloss,0,.74,0,0,g);                       // white top
+ box(.04,.72,.62,mChrome,-.76,.37,0,0,g);box(.04,.72,.62,mChrome,.76,.37,0,0,g);
+ box(1.5,.01,.01,mLed,0,.72,-.34,0,g);                      // LED under edge
+ box(.4,.14,.5,mGraph,-.5,.62,-.05,0,g);                    // drawer pod
+ for(const s of[-1,1]){const m=new THREE.Group();m.position.set(s*.34,0,-.2);m.rotation.y=-s*.18;g.add(m);
+   box(.62,.37,.025,mGraph,0,1.08,0,0,m);box(.58,.33,.005,mScreen,0,1.08,.014,0,m);
+   box(.04,.28,.04,mChrome,0,.88,-.03,0,m);box(.2,.01,.14,mChrome,0,.76,-.03,0,m)}
+ box(.42,.015,.13,mGloss,0,.765,.12,0,g);box(.07,.02,.1,mGloss,.32,.765,.14,0,g); // keyboard, mouse
+ cyl(.06,.09,.35,mChrome,.7,.93,-.2,g);                     // desk lamp
+ // ergonomic chair
+ const c=new THREE.Group();c.position.set(0,0,.62);c.rotation.y=Math.PI;g.add(c);
+ cyl(.28,.28,.03,mChrome,0,.04,0,c,5);cyl(.03,.03,.4,mChrome,0,.24,0,c);
+ box(.5,.08,.48,mGraph,0,.48,0,0,c);box(.48,.6,.06,mGraph,0,.86,.24,0,c);
+ box(.04,.2,.3,mChrome,-.26,.6,0,0,c);box(.04,.2,.3,mChrome,.26,.6,0,0,c)}
+
+// ---- wardrobe in hallway (zone 1), glossy white with chrome strip ----
+box(1.9,2.4,.6,mGloss,5.45,1.2,7.85);box(.02,2.3,.01,mChrome,5.45,1.2,7.54);
+box(.9,.02,.01,mLed,5.45,2.38,7.54);
+// mirror by entrance
+box(.04,1.6,.6,mChrome,2.22,1.15,7.6);
+
+// ---- bathroom (zone 2) ----
+box(.95,.02,.95,mGrey,.5,.01,6.5);                                     // shower tray
+box(.02,2.0,.95,mGlass,.98,1.0,6.5);box(.95,2.0,.02,mGlass,.5,1.0,6.98); // glass
+cyl(.1,.1,.02,mChrome,.3,2.05,6.3);
+box(.8,.12,.45,mGloss,.5,.85,7.95);box(.4,.02,.3,mChrome,.5,.92,7.95);  // vanity
+box(.6,.75,.02,mChrome,.5,1.6,8.11);                                   // mirror
+{const g=grp(1.75,7.1,0);box(.38,.4,.55,mGloss,0,.4,-.0,0,g);box(.4,.4,.12,mGloss,0,.6,.0,0,g)}// toilet (compact)
+box(.5,.8,.5,mGloss,1.75,.4,6.35);                                     // washer column
+
+// ---- pendant lights / track ----
+box(.03,.03,2.6,mGraph,1.75,2.7,2.65);for(const z of[1.85,2.65,3.45]){cyl(.004,.004,.6,mGraph,1.75,2.4,z);cyl(.07,.07,.12,mChrome,1.75,2.05,z)}
+
+// lighting
+S.add(new THREE.HemisphereLight(0xffffff,0xb8bec6,.65));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(9,9,-4);sun.target.position.set(CX,0,CZ);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7});sun.shadow.bias=-.0004;S.add(sun,sun.target);
+for(const [x,z] of[[6.9,5.85],[5.4,3.4],[.5,3.0]]){const l=new THREE.PointLight(0xdff1ff,.9,3);l.position.set(x,.6,z);S.add(l)}
+
+// views
+const V={'3d':[[CX-6.5,9,CZ+8.5],[CX,0,CZ]],top:[[CX,13.5,CZ+.01],[CX,0,CZ]],in:[[1.2,1.6,7.2],[5.6,1.0,3.2]]};
+let anim=null;
+function go(k){const[p,t]=V[k];anim={p0:C.position.clone(),t0:O.target.clone(),p1:new THREE.Vector3(...p),t1:new THREE.Vector3(...t),s:performance.now()};
+  if(k==='in'&&cut.constant<5)setWalls(true);
+  for(const id of['v3d','vtop','vin'])document.getElementById(id).classList.toggle('on',id==={'3d':'v3d',top:'vtop',in:'vin'}[k])}
+C.position.set(...V['3d'][0]);O.target.set(...V['3d'][1]);
+const wb=document.getElementById('walls');
+function setWalls(full){cut.constant=full?100:1.25;wb.textContent=full?'Стены: полные':'Стены: срез'}
+wb.addEventListener('click',()=>setWalls(cut.constant<5));
+const lb=document.getElementById('lbl');lb.addEventListener('click',()=>{const c=document.body.classList.toggle('clean');lb.textContent=c?'Показать надписи':'Скрыть надписи'});
+document.getElementById('v3d').addEventListener('click',()=>go('3d'));
+document.getElementById('vtop').addEventListener('click',()=>go('top'));
+document.getElementById('vin').addEventListener('click',()=>go('in'));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function size(){const w=host.clientWidth,h=host.clientHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix();
+  if(w<600&&!anim){C.position.set(CX-8.5,12,CZ+11)}}
+const ro=new ResizeObserver(size);ro.observe(host);size();
+R.setAnimationLoop(t=>{
+  if(anim){let k=reduce?1:Math.min(1,(t-anim.s)/900);k=k<.5?2*k*k:1-(-2*k+2)**2/2;
+    C.position.lerpVectors(anim.p0,anim.p1,k);O.target.lerpVectors(anim.t0,anim.t1,k);if(k>=1)anim=null}
+  O.update();R.render(S,C)});
+}
+</script>
+</body>
+</html>
